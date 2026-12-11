@@ -7,12 +7,12 @@ hook still exits normally so the gates keep running.
 """
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from pacemaker_subprocess_support import isolated_pacemaker_env
 
 SRC = str(Path(__file__).resolve().parent.parent / "src")
 BAD_VALUES = ["relative/dir", 5, "", "   ", ["x"], True]
@@ -36,13 +36,12 @@ def _home(tmp_path, setting):
     return home
 
 
-def _run(home, args, stdin=""):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PACEMAKER_")}
-    env.update(HOME=str(home), PYTHONPATH=SRC)
+def _run(home, args, stdin="", *, cwd=None):
     return subprocess.run(
         [sys.executable] + args,
         input=stdin,
-        env=env,
+        cwd=cwd,
+        env=isolated_pacemaker_env(home, SRC),
         capture_output=True,
         text=True,
         timeout=60,
@@ -99,18 +98,7 @@ def test_db_open_fails_loudly_and_never_writes_anywhere(tmp_path, bad):
     )
     work = tmp_path / "cwd"
     work.mkdir()
-    env_cwd = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=work,
-        env={
-            **{k: v for k, v in os.environ.items() if not k.startswith("PACEMAKER_")},
-            "HOME": str(home),
-            "PYTHONPATH": SRC,
-        },
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
+    env_cwd = _run(home, ["-c", code], cwd=work)
     lines = env_cwd.stdout.strip().splitlines()
     assert lines[:2] == ["False", "False"], env_cwd.stderr
     assert lines[2] == "[]"  # nothing created in the cwd (no relative-path writes)
