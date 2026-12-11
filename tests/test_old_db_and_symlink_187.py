@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 import pytest
+from pacemaker_subprocess_support import isolated_pacemaker_env
 from schema_v1_support import v1_schema
 
 from pacemaker import data_dir
@@ -109,8 +110,8 @@ class TestPreVersioningDatabases:
         ws = home / "proj"
         ws.mkdir()
         _v0_db(str(pm / "usage.db"))
-        env = {k: v for k, v in os.environ.items() if not k.startswith("PACEMAKER_")}
-        env.update(HOME=str(home), PYTHONPATH=SRC, PYTHONSAFEPATH="1")
+        env = isolated_pacemaker_env(home, SRC)
+        env["PYTHONSAFEPATH"] = "1"
 
         def hook(kind, payload):
             return subprocess.run(
@@ -266,8 +267,8 @@ class TestSymlinksInSharedDir:
         victim.write_text("-----BEGIN KEY-----\n")
         victim.chmod(0o600)
         (shared / "usage.db").symlink_to(victim)
-        env = {k: v for k, v in os.environ.items() if not k.startswith("PACEMAKER_")}
-        env.update(HOME=str(home), PYTHONPATH=SRC, PYTHONSAFEPATH="1")
+        env = isolated_pacemaker_env(home, SRC)
+        env["PYTHONSAFEPATH"] = "1"
         sid = str(uuid.uuid4())
         for kind in ("session_start", "post_tool_use"):
             out = subprocess.run(
