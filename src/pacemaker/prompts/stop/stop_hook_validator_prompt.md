@@ -231,13 +231,18 @@ Accept EITHER of the following:
 
   FORMAT B — E2E Evidence Table (acceptance-criterion-aligned):
     | # | AC  | Test Description | How Performed | Real System / Data | Observed Result |
-    Minimum 3 rows per acceptance criterion (happy path + edge case + error/boundary).
+    At least one row per acceptance criterion, and a row for each
+    distinct behaviour or failure mode the criterion requires (for example, a
+    separate row for a boundary or an error only when the criterion names one).
+    There is no fixed count: the criterion decides.
+    A criterion with no row is missing evidence → BLOCK.
     Use this format when the story has explicit numbered acceptance criteria.
 
   FORMAT C — Ad-hoc Evidence Table (no formal ACs):
     | # | Test | Command | Captured Output | Result |
     |---|------|---------|----------------|--------|
-    Minimum 3 rows covering the key behaviours changed.
+    A row for each key behaviour the change affects. There is no fixed count.
+    A changed behaviour with no row is missing evidence → BLOCK.
     Use this format when there are no explicit acceptance criteria (bug fixes,
     refactors, exploratory tasks, infrastructure changes).
     "Command" must be the actual command run or action taken.
@@ -280,12 +285,15 @@ Your recent messages must contain either:
 
   OPTION 2a — E2E Evidence Table (with acceptance criteria):
     | # | AC | Test Description | How Performed | Real System / Data | Observed Result |
-    Minimum 3 rows per acceptance criterion. "Observed Result" must be actual
+    At least one row per acceptance criterion, and a row for each
+    distinct behaviour or failure mode the criterion requires. There is no fixed count.
+    A criterion with no row is missing evidence. "Observed Result" must be actual
     captured output — not a claim, not "passed", not "worked as expected".
 
   OPTION 2b — Ad-hoc Evidence Table (no formal ACs):
     | # | Test | Command | Captured Output | Result |
-    Minimum 3 rows covering key behaviours. "Captured Output" must be real
+    A row for each key behaviour the change affects. There is no fixed count.
+    A changed behaviour with no row is missing evidence. "Captured Output" must be real
     terminal/log output. "Result" must be PASS or FAIL.
 
   OPTION 3 — Valid exit:

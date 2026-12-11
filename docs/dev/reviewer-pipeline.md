@@ -55,4 +55,5 @@ Read this before changing providers, `hook_model` handling, competitive review, 
 - The CORE PRINCIPLE comes first: waiting on any async mechanism that wakes Claude again means APPROVED. Phrase lists are examples, not the rule.
 - Waiting on a genuine user decision is allowed; asking "shall I fix it?" about actionable work is blocked as analysis paralysis.
 - It accepts FORMAT A (E2E report), B (table against acceptance criteria) or C (ad-hoc evidence table). A test asserts the literal `E2E TEST COMPLETION REPORT`.
+- Evidence rows follow what is being proven, with no fixed count (#194). FORMAT B needs at least one row per acceptance criterion plus a row for each distinct behaviour or failure mode that criterion requires; FORMAT C needs a row for each key behaviour the change affects. A criterion or changed behaviour with no row is missing evidence and blocks.
 - These invariants are locked by `tests/test_stop_hook_prompt_async_wait.py`. Untested hypothesis, not a known defect: listing the heavy FORMAT A first may work against the "permissive rule first" principle; C → B → A would be more consistent.

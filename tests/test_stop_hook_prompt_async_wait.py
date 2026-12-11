@@ -14,6 +14,7 @@ is verified statically here, agentic E2E is performed separately).
 """
 
 import os
+import re
 import unittest
 
 
@@ -237,6 +238,38 @@ class TestPreservedExistingSections(unittest.TestCase):
         self.assertIn("APPROVED", content)
         self.assertIn("COMPLETE:", content)
         self.assertIn("BLOCKED:", content)
+
+
+class TestEvidenceRowsDrivenByCriteria(unittest.TestCase):
+    """Issue #194: evidence rows follow what the criteria require, no fixed count."""
+
+    def test_prompt_states_no_minimum_row_count(self):
+        content = _load_prompt()
+        # "at least one row" is intentional, so "one" is excluded from the count words
+        quota_patterns = [
+            r"(minimum|at least)\s+(\d+|two|three|four|five)\s+rows?",
+            r"\d+\+\s*rows?",
+            r"\b\d+\s+rows?\s+per\b",
+        ]
+        for pattern in quota_patterns:
+            self.assertIsNone(
+                re.search(pattern, content, re.IGNORECASE),
+                f"prompt must not state a fixed number of evidence rows: {pattern}",
+            )
+        self.assertRegex(content, r"(?i)at least one row per acceptance criterion")
+
+    def test_missing_evidence_row_still_blocks_in_formats_b_and_c(self):
+        content = _load_prompt()
+        # FORMAT B and OPTION 2a: criterion with no row, row per behaviour/failure mode
+        self.assertEqual(
+            content.count("A criterion with no row is missing evidence"), 2
+        )
+        self.assertEqual(content.count("distinct behaviour or failure mode"), 2)
+        # FORMAT C and OPTION 2b: changed behaviour with no row
+        self.assertEqual(
+            content.count("A changed behaviour with no row is missing evidence"), 2
+        )
+        self.assertEqual(content.count("There is no fixed count"), 4)
 
 
 if __name__ == "__main__":

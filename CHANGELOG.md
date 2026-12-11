@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.39.3]
+
+### Changed
+- **Stop-hook validator no longer demands a fixed number of E2E evidence rows (#194).** The prompt asked for "Minimum 3 rows per acceptance criterion" (FORMAT B / OPTION 2a) and "Minimum 3 rows covering the key behaviours" (FORMAT C / OPTION 2b), which pushed agents to invent scenarios to fill rows. Evidence is now driven by what is being proven: FORMAT B / OPTION 2a need at least one row per acceptance criterion plus a row for each distinct behaviour or failure mode the criterion requires; FORMAT C / OPTION 2b need a row for each key behaviour the change affects. No fixed count; a criterion or changed behaviour with no row is still missing evidence and blocks. FORMAT A, the exits and the column validation rules are unchanged. (`src/pacemaker/prompts/stop/stop_hook_validator_prompt.md`, locked by `tests/test_stop_hook_prompt_async_wait.py`, `docs/dev/reviewer-pipeline.md`)
+
 ## [2.39.2]
 
 ### Fixed
