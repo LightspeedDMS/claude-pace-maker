@@ -2270,13 +2270,15 @@ def _get_latest_usage(db_path: str) -> Optional[Dict[str, Any]]:
             conn = sqlite3.connect(db_path)
             cursor = conn.cursor()
 
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT five_hour_util, seven_day_util,
                        five_hour_resets_at, seven_day_resets_at
                 FROM usage_snapshots
                 ORDER BY timestamp DESC
                 LIMIT 1
-            """)
+            """
+            )
 
             row = cursor.fetchone()
             conn.close()
@@ -3548,7 +3550,9 @@ def _load_session_rows(db_path: str):
         rows = [
             row
             for row in rows
-            if is_plain_int(row[2]) and is_real_number(row[3]) and is_real_number(row[4])
+            if is_plain_int(row[2])
+            and is_real_number(row[3])
+            and is_real_number(row[4])
         ]
         return rows, None
     except (_sqlite3.Error, SharedDataDirError) as e:

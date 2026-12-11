@@ -56,7 +56,9 @@ def test_darwin_load_access_token_uses_file_without_touching_keychain():
 def test_guard_fails_test_when_security_is_run_without_a_patch():
     with pytest.raises(pytest.fail.Exception, match="security"):
         subprocess.run(
-            ["security", "help"], capture_output=True, timeout=SUBPROCESS_TIMEOUT_SECONDS
+            ["security", "help"],
+            capture_output=True,
+            timeout=SUBPROCESS_TIMEOUT_SECONDS,
         )
 
 

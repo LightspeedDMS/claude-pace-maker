@@ -53,9 +53,13 @@ def _security_fail(returncode: int = 44) -> subprocess.CompletedProcess:
 
 def test_darwin_keychain_beats_unexpired_file_token():
     _write_creds_file(FILE_TOKEN)
-    with patch("pacemaker.api_client.platform.system", return_value="Darwin"), patch(
-        "pacemaker.api_client.subprocess.run", return_value=_security_ok(KEYCHAIN_TOKEN)
-    ) as run:
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Darwin"),
+        patch(
+            "pacemaker.api_client.subprocess.run",
+            return_value=_security_ok(KEYCHAIN_TOKEN),
+        ) as run,
+    ):
         assert api_client.load_access_token() == KEYCHAIN_TOKEN
     cmd = run.call_args[0][0]
     assert cmd[:2] == ["security", "find-generic-password"]
@@ -65,19 +69,25 @@ def test_darwin_keychain_beats_unexpired_file_token():
 
 def test_darwin_keychain_failure_falls_back_to_file_with_warning():
     _write_creds_file(FILE_TOKEN)
-    with patch("pacemaker.api_client.platform.system", return_value="Darwin"), patch(
-        "pacemaker.api_client.subprocess.run", return_value=_security_fail()
-    ), patch("pacemaker.api_client.log_warning") as warn:
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Darwin"),
+        patch("pacemaker.api_client.subprocess.run", return_value=_security_fail()),
+        patch("pacemaker.api_client.log_warning") as warn,
+    ):
         assert api_client.load_access_token() == FILE_TOKEN
     assert warn.called
 
 
 def test_darwin_keychain_timeout_falls_back_to_file_with_warning():
     _write_creds_file(FILE_TOKEN)
-    with patch("pacemaker.api_client.platform.system", return_value="Darwin"), patch(
-        "pacemaker.api_client.subprocess.run",
-        side_effect=subprocess.TimeoutExpired(cmd="security", timeout=3),
-    ), patch("pacemaker.api_client.log_warning") as warn:
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Darwin"),
+        patch(
+            "pacemaker.api_client.subprocess.run",
+            side_effect=subprocess.TimeoutExpired(cmd="security", timeout=3),
+        ),
+        patch("pacemaker.api_client.log_warning") as warn,
+    ):
         assert api_client.load_access_token() == FILE_TOKEN
     assert warn.called
 
@@ -87,16 +97,19 @@ def test_darwin_keychain_garbage_payload_falls_back_to_file_with_warning():
     garbage = subprocess.CompletedProcess(
         args=["security"], returncode=0, stdout="not json", stderr=""
     )
-    with patch("pacemaker.api_client.platform.system", return_value="Darwin"), patch(
-        "pacemaker.api_client.subprocess.run", return_value=garbage
-    ), patch("pacemaker.api_client.log_warning") as warn:
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Darwin"),
+        patch("pacemaker.api_client.subprocess.run", return_value=garbage),
+        patch("pacemaker.api_client.log_warning") as warn,
+    ):
         assert api_client.load_access_token() == FILE_TOKEN
     assert warn.called
 
 
 def test_darwin_keychain_failure_and_no_file_returns_none():
-    with patch("pacemaker.api_client.platform.system", return_value="Darwin"), patch(
-        "pacemaker.api_client.subprocess.run", return_value=_security_fail()
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Darwin"),
+        patch("pacemaker.api_client.subprocess.run", return_value=_security_fail()),
     ):
         assert api_client.load_access_token() is None
 
@@ -108,9 +121,18 @@ def test_darwin_keychain_failure_and_no_file_returns_none():
         ({"claudeAiOauth": "a-string"}, "claudeAiOauth is not an object"),
         ({"claudeAiOauth": ["x"]}, "claudeAiOauth is not an object"),
         ({"claudeAiOauth": {}}, "accessToken is not a non-empty string"),
-        ({"claudeAiOauth": {"accessToken": ""}}, "accessToken is not a non-empty string"),
-        ({"claudeAiOauth": {"accessToken": None}}, "accessToken is not a non-empty string"),
-        ({"claudeAiOauth": {"accessToken": 12345}}, "accessToken is not a non-empty string"),
+        (
+            {"claudeAiOauth": {"accessToken": ""}},
+            "accessToken is not a non-empty string",
+        ),
+        (
+            {"claudeAiOauth": {"accessToken": None}},
+            "accessToken is not a non-empty string",
+        ),
+        (
+            {"claudeAiOauth": {"accessToken": 12345}},
+            "accessToken is not a non-empty string",
+        ),
     ],
 )
 def test_darwin_keychain_bad_payload_shape_falls_back_with_specific_warning(
@@ -120,9 +142,11 @@ def test_darwin_keychain_bad_payload_shape_falls_back_with_specific_warning(
     bad = subprocess.CompletedProcess(
         args=["security"], returncode=0, stdout=json.dumps(payload), stderr=""
     )
-    with patch("pacemaker.api_client.platform.system", return_value="Darwin"), patch(
-        "pacemaker.api_client.subprocess.run", return_value=bad
-    ), patch("pacemaker.api_client.log_warning") as warn:
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Darwin"),
+        patch("pacemaker.api_client.subprocess.run", return_value=bad),
+        patch("pacemaker.api_client.log_warning") as warn,
+    ):
         assert api_client.load_access_token() == FILE_TOKEN
     messages = [call.args[1] for call in warn.call_args_list]
     assert any(expected_fragment in m for m in messages), messages
@@ -130,8 +154,9 @@ def test_darwin_keychain_bad_payload_shape_falls_back_with_specific_warning(
 
 def test_linux_never_invokes_keychain():
     _write_creds_file(FILE_TOKEN)
-    with patch("pacemaker.api_client.platform.system", return_value="Linux"), patch(
-        "pacemaker.api_client.subprocess.run"
-    ) as run:
+    with (
+        patch("pacemaker.api_client.platform.system", return_value="Linux"),
+        patch("pacemaker.api_client.subprocess.run") as run,
+    ):
         assert api_client.load_access_token() == FILE_TOKEN
     run.assert_not_called()

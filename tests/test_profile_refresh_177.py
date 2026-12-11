@@ -115,14 +115,14 @@ def _assert_cache_unchanged(path):
 
 def test_429_backoff_during_refresh_leaves_stored_fingerprint_unchanged(cache_path):
     _write_cache(cache_path, fingerprint=_fp(TOKEN_A), age_seconds=MAX_AGE + 60)
-    with patch(
-        "pacemaker.usage_model.UsageModel.is_in_backoff", return_value=True
-    ), patch(
-        "pacemaker.usage_model.UsageModel.get_backoff_remaining",
-        return_value=BACKOFF_REMAINING_SECONDS,
-    ), patch(
-        "pacemaker.api_client.fetch_user_profile"
-    ) as fetch:
+    with (
+        patch("pacemaker.usage_model.UsageModel.is_in_backoff", return_value=True),
+        patch(
+            "pacemaker.usage_model.UsageModel.get_backoff_remaining",
+            return_value=BACKOFF_REMAINING_SECONDS,
+        ),
+        patch("pacemaker.api_client.fetch_user_profile") as fetch,
+    ):
         assert profile_cache.refresh_profile_if_needed(TOKEN_B, MAX_AGE) is True
     fetch.assert_not_called()
     _assert_cache_unchanged(cache_path)
@@ -192,11 +192,13 @@ def test_run_pacing_check_refreshes_with_configured_max_age(cache_path, tmp_path
     # 120 s old: fresh under the 3600 default, stale under a 60 s max age.
     _write_cache(cache_path, fingerprint=_fp(TOKEN_A), age_seconds=120)
     db_path = str(tmp_path / "usage.db")
-    with patch("pacemaker.api_client.load_access_token", return_value=TOKEN_A), patch(
-        "pacemaker.api_client.fetch_usage", return_value=usage
-    ), patch(
-        "pacemaker.api_client.fetch_user_profile", return_value=NEW_PROFILE
-    ) as fetch:
+    with (
+        patch("pacemaker.api_client.load_access_token", return_value=TOKEN_A),
+        patch("pacemaker.api_client.fetch_usage", return_value=usage),
+        patch(
+            "pacemaker.api_client.fetch_user_profile", return_value=NEW_PROFILE
+        ) as fetch,
+    ):
         pacing_engine.run_pacing_check(
             db_path, "s1", poll_interval=0, profile_cache_max_age_seconds=60
         )
