@@ -27,7 +27,7 @@ if black --check src/ tests/ 2>&1; then
 else
     echo -e "${RED}✗ Black: Formatting issues found${NC}"
     echo "  Run: black src/ tests/ to fix"
-    ((ERRORS++))
+    ERRORS=$((ERRORS + 1))
 fi
 echo ""
 
@@ -38,7 +38,7 @@ if ruff check src/ tests/ 2>&1; then
 else
     echo -e "${RED}✗ Ruff: Linting errors found${NC}"
     echo "  Run: ruff check --fix src/ tests/ to auto-fix"
-    ((ERRORS++))
+    ERRORS=$((ERRORS + 1))
 fi
 echo ""
 
@@ -48,7 +48,7 @@ if mypy src/ --ignore-missing-imports --no-strict-optional 2>&1; then
     echo -e "${GREEN}✓ Mypy: No type errors${NC}"
 else
     echo -e "${RED}✗ Mypy: Type errors found${NC}"
-    ((ERRORS++))
+    ERRORS=$((ERRORS + 1))
 fi
 echo ""
 
