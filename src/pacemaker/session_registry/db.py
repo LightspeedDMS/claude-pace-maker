@@ -19,6 +19,7 @@ Internal:
 
 import os
 import sqlite3
+import time
 
 from ..data_dir import (
     confirm_shared_files,
@@ -180,12 +181,32 @@ def init_schema(db_path: str) -> None:
             conn.close()
 
 
+def _enable_wal(conn: sqlite3.Connection) -> None:
+    # A first-open lock upgrade can return BUSY without honoring busy_timeout.
+    deadline = time.monotonic() + _BUSY_TIMEOUT_MS / 1000
+    while True:
+        try:
+            conn.execute(f"PRAGMA journal_mode={_JOURNAL_MODE}")
+            return
+        except sqlite3.OperationalError as exc:
+            code = getattr(exc, "sqlite_errorcode", None)
+            busy = (
+                (code & 0xFF) == sqlite3.SQLITE_BUSY
+                if code is not None
+                else str(exc) == "database is locked"
+            )
+            remaining = deadline - time.monotonic()
+            if not busy or remaining <= 0:
+                raise
+            time.sleep(min(0.025, remaining))
+
+
 def get_connection(db_path: str) -> sqlite3.Connection:
     """Open a connection to the registry DB with PRAGMAs and schema on the same connection.
 
     Steps performed on the single returned connection:
-    1. PRAGMA journal_mode=WAL
-    2. PRAGMA busy_timeout=2000
+    1. PRAGMA busy_timeout=2000
+    2. PRAGMA journal_mode=WAL (retry an immediate BUSY during first open)
     3. PRAGMA synchronous=NORMAL
     4. Commit PRAGMA changes
     5. _apply_schema() — sessions table + idx_workspace (DDL only, no commit)
@@ -206,8 +227,8 @@ def get_connection(db_path: str) -> sqlite3.Connection:
     with shared_umask(db_path):
         conn = sqlite3.connect(db_path)
         try:
-            conn.execute(f"PRAGMA journal_mode={_JOURNAL_MODE}")
             conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
+            _enable_wal(conn)
             conn.execute(f"PRAGMA synchronous={_SYNCHRONOUS}")
             conn.commit()
 

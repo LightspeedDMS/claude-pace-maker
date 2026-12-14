@@ -193,3 +193,34 @@ class TestConnectionFactory:
         _db, _db_path, conn = managed_conn
         cursor = conn.execute(SQL_LIST_TABLE, (TABLE_SESSIONS,))
         assert cursor.fetchone() is not None
+
+
+@pytest.mark.parametrize("first_error", ["database is locked", "attempt to write a readonly database"])
+def test_get_connection_retries_only_busy_wal_setup(registry_db, monkeypatch, first_error):
+    db, db_path = registry_db
+    original_connect = sqlite3.connect
+    attempts = []
+
+    class FirstWALAttemptFails(sqlite3.Connection):
+        def execute(self, sql, *args):
+            if sql == "PRAGMA journal_mode=WAL":
+                attempts.append(self.execute(SQL_BUSY_TIMEOUT).fetchone()[0])
+                if len(attempts) == 1:
+                    raise sqlite3.OperationalError(first_error)
+            return super().execute(sql, *args)
+
+    def connect(path):
+        return original_connect(path, factory=FirstWALAttemptFails)
+
+    monkeypatch.setattr(db.sqlite3, "connect", connect)
+    if first_error == "database is locked":
+        conn = db.get_connection(db_path)
+        try:
+            assert conn.execute(SQL_JOURNAL_MODE).fetchone()[0] == EXPECTED_JOURNAL_MODE
+        finally:
+            conn.close()
+        assert attempts == [EXPECTED_BUSY_TIMEOUT_MS, EXPECTED_BUSY_TIMEOUT_MS]
+    else:
+        with pytest.raises(sqlite3.OperationalError, match=first_error):
+            db.get_connection(db_path)
+        assert attempts == [EXPECTED_BUSY_TIMEOUT_MS]
