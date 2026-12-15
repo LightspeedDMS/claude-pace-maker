@@ -162,6 +162,17 @@ resolve_test_python() {
 }
 TEST_PYTHON="$(resolve_test_python)"
 
+# Stock macOS has neither GNU timeout nor its Homebrew-prefixed alias.
+run_with_timeout() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$@"
+    elif command -v gtimeout >/dev/null 2>&1; then
+        gtimeout "$@"
+    else
+        "$TEST_PYTHON" "$SCRIPT_DIR/run_with_timeout.py" "$@"
+    fi
+}
+
 # Scans a file's captured pytest output for a missing-module import error
 # and, if found, prints a hint naming the module and pointing at
 # requirements-dev.txt (issue #144 code-review follow-up #4). Silent
@@ -171,12 +182,12 @@ TEST_PYTHON="$(resolve_test_python)"
 print_missing_import_hint() {
     local output="$1"
     local missing
-    missing=$(echo "$output" | grep -oP "(?<=ModuleNotFoundError: No module named ')[^']+" | head -1)
+    missing=$(sed -nE "s/.*ModuleNotFoundError: No module named '([^']+)'.*/\\1/p" <<< "$output" | sed -n '1p')
     if [ -n "$missing" ]; then
         echo -e "    ${YELLOW}hint: missing module '${missing}' -- try: pip install -r requirements-dev.txt${NC}"
         return 0
     fi
-    if echo "$output" | grep -q "^ImportError:"; then
+    if grep -q "^ImportError:" <<< "$output"; then
         echo -e "    ${YELLOW}hint: ImportError during collection -- check requirements-dev.txt / requirements.txt are installed on $TEST_PYTHON${NC}"
     fi
 }
@@ -245,7 +256,7 @@ flush_after_io_heavy_file() {
         # shellcheck disable=SC2254
         case "$test_file" in
             $pattern)
-                if ! timeout "$SYNC_TIMEOUT" sync; then
+                if ! run_with_timeout "$SYNC_TIMEOUT" sync; then
                     echo -e "    ${YELLOW}WARNING: sync did not finish within ${SYNC_TIMEOUT}s after ${test_file}${NC}"
                 fi
                 return 0
@@ -289,7 +300,7 @@ for f in "${TEST_FILES[@]}"; do
     # Fixed by disabling errexit around the substitution and reading `$?`
     # directly, immediately after the command -- no pipe, no `|| true`.
     set +e
-    OUTPUT=$(timeout "$FILE_TIMEOUT" "$TEST_PYTHON" -m pytest "$f" -q --timeout="$PYTEST_INNER_TIMEOUT" "$TB_FLAG" 2>&1)
+    OUTPUT=$(run_with_timeout "$FILE_TIMEOUT" "$TEST_PYTHON" -m pytest "$f" -q --timeout="$PYTEST_INNER_TIMEOUT" "$TB_FLAG" 2>&1)
     EXIT_CODE=$?
     set -e
 
@@ -346,21 +357,22 @@ for f in "${TEST_FILES[@]}"; do
 
     # Parse results from last line. pytest's own summary line can contain
     # any subset of: passed, failed, skipped, error(s), xfailed, xpassed.
-    LAST_LINE=$(echo "$OUTPUT" | tail -1)
-
-    PASSED=$(echo "$LAST_LINE" | grep -oP '\d+(?= passed)' || echo "0")
-    FAILED=$(echo "$LAST_LINE" | grep -oP '\d+(?= failed)' || echo "0")
-    SKIPPED=$(echo "$LAST_LINE" | grep -oP '\d+(?= skipped)' || echo "0")
-    ERRORED=$(echo "$LAST_LINE" | grep -oP '\d+(?= errors?)' || echo "0")
-    XFAILED=$(echo "$LAST_LINE" | grep -oP '\d+(?= xfailed)' || echo "0")
-    XPASSED=$(echo "$LAST_LINE" | grep -oP '\d+(?= xpassed)' || echo "0")
-
-    [ -z "$PASSED" ] && PASSED=0
-    [ -z "$FAILED" ] && FAILED=0
-    [ -z "$SKIPPED" ] && SKIPPED=0
-    [ -z "$ERRORED" ] && ERRORED=0
-    [ -z "$XFAILED" ] && XFAILED=0
-    [ -z "$XPASSED" ] && XPASSED=0
+    # Strip terminal color codes when pytest colors are forced.
+    LAST_LINE=$(printf '%s\n' "$OUTPUT" | tail -1)
+    read -r PASSED FAILED SKIPPED ERRORED XFAILED XPASSED <<< "$(awk '
+        {
+            gsub(/\033\[[0-9;:]*m/, "", $0)
+            for (i = 2; i <= NF; i++) {
+                label = $i
+                sub(/,$/, "", label)
+                if (label == "errors") label = "error"
+                if ($(i-1) ~ /^[0-9]+$/) counts[label] = $(i-1)
+            }
+        }
+        END {
+            printf "%d %d %d %d %d %d\n", counts["passed"], counts["failed"],
+                counts["skipped"], counts["error"], counts["xfailed"], counts["xpassed"]
+        }' <<< "$LAST_LINE")"
 
     TOTAL_PASSED=$((TOTAL_PASSED + PASSED))
     TOTAL_FAILED=$((TOTAL_FAILED + FAILED))
