@@ -357,9 +357,11 @@ for f in "${TEST_FILES[@]}"; do
 
     # Parse results from last line. pytest's own summary line can contain
     # any subset of: passed, failed, skipped, error(s), xfailed, xpassed.
+    # Strip terminal color codes when pytest colors are forced.
     LAST_LINE=$(printf '%s\n' "$OUTPUT" | tail -1)
     read -r PASSED FAILED SKIPPED ERRORED XFAILED XPASSED <<< "$(awk '
         {
+            gsub(/\033\[[0-9;:]*m/, "", $0)
             for (i = 2; i <= NF; i++) {
                 label = $i
                 sub(/,$/, "", label)

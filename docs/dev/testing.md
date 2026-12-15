@@ -6,7 +6,7 @@ Read this before running or writing tests in this repo.
 
 - **Never run the suite as one pytest process** (`python -m pytest tests/`): SQLite WAL contention makes it hang. Use `./scripts/run_tests.sh`, which runs each file in its own process (120 s per file, 15 s per test; `PACEMAKER_TEST_TIMEOUT`). `--tb` shows tracebacks.
 - `--quick` skips only the files physically under `tests/e2e/`, because it matches a directory glob, not an `_e2e` suffix. `tests/test_*_e2e.py` files still run.
-- The test runner works on stock macOS: it uses `timeout` or `gtimeout` when installed, otherwise the selected Python interpreter enforces the same per-file deadlines.
+- The test runner works on stock macOS: it uses `timeout` or `gtimeout` when installed, otherwise the selected Python interpreter enforces the same per-file deadlines and reaps the test process group on SIGTERM. Colored pytest summaries are counted the same as plain text.
 - Setup: `pip install -r requirements.txt -r requirements-dev.txt`. The dev file adds pytest, pytest-timeout and `responses`. Without `responses`, the Langfuse provisioner tests fail at collection.
 - Interpreter: `run_tests.sh` (`resolve_test_python()`) picks one that has both `claude_agent_sdk` and pytest. Override with `PACEMAKER_TEST_PYTHON`. On the dev machine that is python3.11. `python3` is 3.9 and lacks the SDK, so Stage-2 tests fail closed under it ("SDK not available"), which is not a regression.
 - `PACEMAKER_TEST_MODE=1` is set by `tests/conftest.py` and turns on `PRAGMA synchronous=OFF`.
